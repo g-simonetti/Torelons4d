@@ -1,5 +1,6 @@
 program main_mpi
     use mpi_f08
+    use iso_fortran_env, only: output_unit
     use torelon_parameters
     use lattice
     use read_field_config
@@ -36,7 +37,8 @@ program main_mpi
     type(torelon_momentum_state) :: momentum_states(10)
 
     ! Loop variables
-    integer :: config, t, blocking_level, state, rank
+    integer :: config, t, blocking_level, state, rank, configurations_done
+    real(real64) :: analysis_start, elapsed_seconds
 
 
     ! ----------------------------------------- Set up calculation ----------------------------------------- !
@@ -153,14 +155,21 @@ program main_mpi
 
     call mpi_barrier(mpi_comm_world, mpierr)
 
+    analysis_start = mpi_wtime()
+    configurations_done = 0
+    if (my_rank == 0) then
+        write(output_unit, '(a, i0, a, i0, a)') &
+            "[Progress] Analysed 0/", NCONFIG, " configurations; MPI ranks=", num_ranks, "."
+        flush(output_unit)
+    endif
+
 
     ! ------------------------------- Calculate vevs and correlation matrices ------------------------------- !
 
     ! Conduct main iteration over configurations
-    bin_index = 0
     do config = CONFIG_START, CONFIG_STOP, CONFIG_STEP
-        ! Set bin into which measurements will be placed
-        bin_index = mod(bin_index, NUM_BINS) + 1
+        ! Bin b contains measurement numbers 1+(b-1)*CONFIG_PER_BIN through b*CONFIG_PER_BIN.
+        bin_index = ((config - CONFIG_START) / CONFIG_STEP) / CONFIG_PER_BIN + 1
 
         if (my_rank == 0) then
             ! Recieve lines and momentum_lines for all time slices
@@ -183,7 +192,7 @@ program main_mpi
             send_request = mpi_request_null
             do t = my_t_start, my_t_stop
                 ! Load configuration from file
-                call read_gauge_field_slice(file_path, gauge_field, t)
+                call read_spN_gauge_field_slice(file_path, gauge_field, t)
 
                 ! Block configuration
                 gauge_field_blocked = get_blocked_gauge_field(gauge_field)
@@ -223,6 +232,13 @@ program main_mpi
                 call states(state)%update_corr_matrix(lines, bin_index)
                 call momentum_states(state)%update_corr_matrix(momentum_lines, bin_index)
             enddo
+
+            configurations_done = configurations_done + 1
+            elapsed_seconds = mpi_wtime() - analysis_start
+            write(output_unit, '(a, i0, a, i0, a, i0, a, f14.2, a)') &
+                "[Progress] Analysed ", configurations_done, "/", NCONFIG, &
+                " configurations; configuration id=", config, "; elapsed=", elapsed_seconds, " s"
+            flush(output_unit)
         endif
     enddo
 
@@ -235,6 +251,9 @@ program main_mpi
             call states(state)%output_results()
             call momentum_states(state)%output_results()
         enddo
+        write(output_unit, '(a, i0, a, i0, a)') &
+            "[Progress] Results written; analysed ", configurations_done, "/", NCONFIG, " configurations."
+        flush(output_unit)
     endif
 
     ! Finalise MPI
