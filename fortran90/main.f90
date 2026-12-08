@@ -154,10 +154,9 @@ program main
     avg_runtime_correlation = 0.0
 
     ! Conduct main iteration over configurations
-    bin_index = 0
     do config = CONFIG_START, CONFIG_STOP, CONFIG_STEP
-        ! Set bin into which measurements will be placed
-        bin_index = mod(bin_index, NUM_BINS) + 1
+        ! Bin b contains measurement numbers 1+(b-1)*CONFIG_PER_BIN through b*CONFIG_PER_BIN.
+        bin_index = ((config - CONFIG_START) / CONFIG_STEP) / CONFIG_PER_BIN + 1
 
         ! Set directory of file
         write(file_config_id, "(i0)") config
