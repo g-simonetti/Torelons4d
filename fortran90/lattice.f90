@@ -248,10 +248,10 @@ module lattice
             q = index_pair(2)
 
             !! Find c, s which make up Jacobi rotation matrix
-            if (abs(A_dagger_A(p,q)) < max(delta, epsilon(1.0d0)*maxval(abs(A_dagger_A)))) then
-                ! If target is already diagonal, apply no rotation
-                cycle
-            else
+            !! if (abs(A_dagger_A(p,q)) < max(delta, epsilon(1.0d0)*maxval(abs(A_dagger_A)))) then
+            !!    ! If target is already diagonal, apply no rotation
+            !!    cycle
+            !!else
                 ! Solve for t = tan(theta)
                 tau = (real(A_dagger_A(q,q), kind=real64) - real(A_dagger_A(p,p), kind=real64)) &
                 / (2*abs(A_dagger_A(p,q)))
@@ -264,7 +264,7 @@ module lattice
                 ! Find c, s from t
                 c = 1.0/sqrt(1 + t**2)
                 s = t*c*A_dagger_A(p,q)/abs(A_dagger_A(p,q))
-            endif
+            !!endif
 
             !! Update A_dagger_A using Jacobi rotation matrix
             ! Find new p'th and q'th rows
